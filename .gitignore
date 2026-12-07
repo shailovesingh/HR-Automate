@@ -1,0 +1,8 @@
+output/
+Appraisal letter/
+FGHJKL/
+Appraisal Automate*.xlsx
+reference/Automate-*
+.venv/
+__pycache__/
+*.pyc

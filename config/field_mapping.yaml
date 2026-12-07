@@ -1,0 +1,175 @@
+# Field Mapping: the single source of truth for where every value in a letter
+# comes from. Every {{PLACEHOLDER}} in reference/templates/*.docx has an entry
+# under `placeholders`. See analysis/template_structure.md for where each sits.
+
+# HR picks one per upload. `source` is HR's letter the template was built from.
+# Fixed wording (for example "paid quarterly") lives inside each template.
+#   letter_date_format  strftime style the letter prints its date in
+#   ctc_format          plain = 2100000, grouped = 2,300,000 (as each letter prints it)
+#   has_bonus           bonus letters carry [ENTER AMOUNT] markers for HR to fill by hand
+templates:
+  non_bonus:
+    label: "Non Bonus"
+    source: "FGHJKL/Non Bonus.docx"
+    file: reference/templates/non_bonus.docx
+    has_bonus: false
+    letter_date_format: "%d-%b-%y"
+    ctc_format: plain
+  performance:
+    label: "Performance Bonus"
+    source: "FGHJKL/Performance Bonus.docx"
+    file: reference/templates/performance.docx
+    has_bonus: true
+    letter_date_format: "%d-%b-%y"
+    ctc_format: plain
+  company_performance:
+    label: "Company Performance Bonus"
+    source: "FGHJKL/Company Performance Bonus.docx"
+    file: reference/templates/company_performance.docx
+    has_bonus: true
+    letter_date_format: "%d-%b-%y"
+    ctc_format: plain
+  fixed:
+    label: "Fixed Bonus"
+    source: "FGHJKL/Fixed Bonus.docx"
+    file: reference/templates/fixed.docx
+    has_bonus: true
+    letter_date_format: "%d %B %Y"
+    ctc_format: grouped
+  retention:
+    label: "Retention"
+    source: "FGHJKL/Retention.docx"
+    file: reference/templates/retention.docx
+    has_bonus: true
+    letter_date_format: "%d %B %Y"
+    ctc_format: grouped
+
+# Same for every employee in one run, but changes year to year. Entered in the
+# app or passed as CLI flags; these are only the starting values.
+run_level_config:
+  location:
+    cli_flag: --location
+    default: "Noida, India"
+  financial_year:
+    cli_flag: --financial-year
+    default: "2025-2026"
+
+# HR types the bonus amounts by hand in Word after the letter is made, so no
+# bonus value is ever computed or read from the sheet.
+fixed_values:
+  bonus_marker: "[ENTER AMOUNT]"
+
+placeholders:
+  EMPLOYEE_NAME:
+    source: csv_column
+    column: Name
+    format: text
+    note: Appears twice, in the top block and in 'Dear ___,'.
+
+  EMP_CODE:
+    source: csv_column
+    column: "Emp Code"
+    format: text
+
+  LETTER_DATE:
+    source: csv_column
+    column: Letter_on_Date
+    format: date_letter
+    note: Read as '27-Apr-26' or '12 March 2026', printed in the template's letter_date_format.
+
+  LOCATION:
+    source: run_level_config
+    key: location
+
+  FINANCIAL_YEAR:
+    source: run_level_config
+    key: financial_year
+
+  RATING_TEXT:
+    source: csv_column
+    column: Rating_Grade
+    format: rating_text
+    note: Natural language, printed exactly as HR typed it in the sheet (only spaces are tidied).
+
+  CTC_AMOUNT:
+    source: csv_column
+    column: Gross_Salary
+    format: ctc
+    note: >
+      Gross_Salary exactly as the sheet gives it; HR does not edit it. Printed per the template's ctc_format. The sheet
+      columns "Gross Salary_Yearly" and Gross_Salary_Monthly are hard-coded leftovers
+      and are never read.
+
+  EFFECTIVE_DATE:
+    source: csv_column
+    column: Effective_From_Date
+    format: date_effective
+    note: Stray non-breaking spaces are cleaned. Prints as '01 April 2026'.
+
+  DESIGNATION:
+    source: csv_column
+    column: Designation
+    format: text
+
+  BASIC_YEARLY:
+    source: csv_column
+    column: Basic_Salary_Yearly
+    format: currency_inr
+  BASIC_MONTHLY:
+    source: csv_column
+    column: Basic_Salary_Monthly
+    format: currency_inr
+
+  HRA_YEARLY:
+    source: csv_column
+    column: HRA_Yearly
+    format: currency_inr
+  HRA_MONTHLY:
+    source: csv_column
+    column: HRA_Monthly
+    format: currency_inr
+
+  OTHER_ALLOWANCE_YEARLY:
+    source: csv_column
+    column: Other_Allowance_Yearly
+    format: currency_inr
+  OTHER_ALLOWANCE_MONTHLY:
+    source: csv_column
+    column: Other_Allowance_Monthly
+    format: currency_inr
+
+  EPF_YEARLY:
+    source: csv_column
+    column: EPF_Yearly
+    format: currency_inr
+  EPF_MONTHLY:
+    source: csv_column
+    column: EPF_Monthly
+    format: currency_inr
+
+  GROSS_YEARLY:
+    source: csv_column
+    column: Gross_Salary
+    format: currency_inr
+  GROSS_MONTHLY:
+    source: csv_column
+    column: CTC_Monthly
+    format: currency_inr
+    note: Straight from the sheet; HR does not edit it.
+
+  # Bonus letters only. HR types these amounts in Word; nothing else is edited by hand.
+  BONUS_YEARLY:
+    source: fixed_value
+    key: bonus_marker
+    format: text
+    note: Bonus row Yearly cell (Performance, Company Performance, Fixed, Retention).
+  BONUS_MONTHLY:
+    source: fixed_value
+    key: bonus_marker
+    format: text
+    note: Retention only, the Service Commitment Bonus Monthly cell.
+  SCB_FOOTNOTE_AMOUNT:
+    source: fixed_value
+    key: bonus_marker
+    format: text
+    note: Retention only, the amount inside the Service Commitment Bonus footnote.
