@@ -82,7 +82,7 @@ class TestStylesAndMarkers(Generated):
                 self.assertEqual(MAPPING["templates"][key]["has_bonus"], count > 0)
 
     def test_salary_table_comes_straight_from_the_sheet(self):
-        for key in MAPPING["templates"]:
+        for key in MARKERS_PER_TEMPLATE:
             with self.subTest(template=key):
                 run_dir, generated, _ = self.generate(key)
                 lines = letter_text(run_dir / generated[0])
@@ -95,6 +95,48 @@ class TestStylesAndMarkers(Generated):
         self.assertIn("Pune, India", joined)
         self.assertIn("financial year 2026-2027", joined)
         self.assertIn("“Meets Expectation”", joined)
+
+
+PROMOTION_ROW = {
+    "Emp Code": "OT-000", "Name": "Test Person", "Letter_on_Date": "14 May 2026",
+    "Effective_From_Date": "\xa001\xa0October\xa02026", "Designation": "Regional Sales Manager - West",
+}
+
+
+class TestProgressionLetter(Generated):
+    def test_five_columns_are_enough_and_dates_keep_the_letters_style(self):
+        valid, rejected = validate_rows([PROMOTION_ROW], MAPPING, has_salary=False)
+        self.assertEqual([r.reason for r in rejected], [])
+        with tempfile.TemporaryDirectory() as tmp:
+            run_dir, generated, failed = generate_run(valid, [], "progression", "Pune, India", "2025-2026", MAPPING, Path(tmp))
+            self.assertEqual((generated, failed), (["Progression_OT-000_Test_Person.docx"], []))
+            lines = letter_text(run_dir / generated[0])
+        joined = "\n".join(lines)
+        self.assertIn("May 14, 2026", lines)
+        self.assertIn("Pune, India", lines)
+        self.assertIn("promoted to Regional Sales Manager - West with effect from 01 Oct \u201826.", joined)
+        self.assertNotIn("INR", joined)
+        self.assertNotIn(MARKER, joined)
+
+    def test_salary_columns_are_ignored_when_present(self):
+        row = {**BASE_ROW, "Gross_Salary": "junk", "CTC_Monthly": "", "Rating_Grade": ""}
+        valid, rejected = validate_rows([row], MAPPING, has_salary=False)
+        self.assertEqual((len(valid), rejected), (1, []))
+        self.assertEqual(valid[0].warnings, [])
+
+    def test_bad_rows_are_still_rejected(self):
+        for field, value in (("Designation", ""), ("Name", ""), ("Effective_From_Date", "31 April 2026"), ("Letter_on_Date", "soon")):
+            with self.subTest(field=field):
+                _, rejected = validate_rows([{**PROMOTION_ROW, field: value}], MAPPING, has_salary=False)
+                self.assertIn(field, rejected[0].reason)
+        _, rejected = validate_rows([PROMOTION_ROW, PROMOTION_ROW], MAPPING, has_salary=False)
+        self.assertIn("duplicate", rejected[0].reason)
+
+    def test_appraisal_letters_still_require_salary(self):
+        self.assertIn("Gross_Salary", missing_columns(list(PROMOTION_ROW)))
+        self.assertEqual(missing_columns(list(PROMOTION_ROW), has_salary=False), [])
+        _, rejected = validate_rows([PROMOTION_ROW], MAPPING)
+        self.assertEqual(len(rejected), 1)
 
 
 class TestWordCompatibility(Generated):

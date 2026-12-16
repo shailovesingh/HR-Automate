@@ -18,7 +18,7 @@ DEFAULT_OUTPUT_ROOT = REPO_ROOT / "output"
 FORMATTERS: dict[str, Callable] = {
     "text": lambda v, ctx: str(v).strip(),
     "date_letter": lambda v, ctx: formatting.format_letter_date(ctx["letter_date"], ctx["letter_date_format"]),
-    "date_effective": lambda v, ctx: ctx["effective_date"],
+    "date_effective": lambda v, ctx: formatting.format_effective_date(ctx["effective_date"], ctx["effective_date_format"]),
     "rating_text": lambda v, ctx: ctx["rating_text"],
     "ctc": lambda v, ctx: formatting.format_ctc(v, ctx["ctc_format"]),
     "currency_inr": lambda v, ctx: formatting.format_currency_inr(v),
@@ -26,13 +26,20 @@ FORMATTERS: dict[str, Callable] = {
 
 
 def build_substitution_values(
-    result: RowResult, mapping: dict, template: dict, location: str, financial_year: str
+    result: RowResult, mapping: dict, template: dict, location: str, financial_year: str, tokens: set[str]
 ) -> dict[str, str]:
-    money = result.derived["money"]
-    ctx = {**result.derived, "letter_date_format": template["letter_date_format"], "ctc_format": template["ctc_format"]}
+    money = result.derived.get("money", {})
+    ctx = {
+        **result.derived,
+        "letter_date_format": template["letter_date_format"],
+        "effective_date_format": template.get("effective_date_format", "%d %B %Y"),
+        "ctc_format": template.get("ctc_format"),
+    }
     run_level = {"location": location, "financial_year": financial_year}
     values = {}
     for name, spec in mapping["placeholders"].items():
+        if f"{{{{{name}}}}}" not in tokens:
+            continue
         if spec["source"] == "csv_column":
             column = spec["column"]
             raw = money[column] if column in money else result.row[column]
@@ -62,9 +69,9 @@ def substitute_all(doc: DocxDocument, values: dict[str, str]) -> None:
         raise ValueError(f"tokens left unfilled in the letter: {sorted(leftover)}")
 
 
-def safe_filename(emp_code: str, name: str) -> str:
+def safe_filename(emp_code: str, name: str, prefix: str = "Appraisal") -> str:
     # Name and Emp Code come from an uploaded file, so nothing here may form a path.
-    return re.sub(r"[^\w.-]+", "_", f"Appraisal_{emp_code}_{name}") + ".docx"
+    return re.sub(r"[^\w.-]+", "_", f"{prefix}_{emp_code}_{name}") + ".docx"
 
 
 def _new_run_folder(output_root: Path, name: str) -> Path:
@@ -99,12 +106,13 @@ def generate_run(
     written: list[RowResult] = []
     rejected = list(rejected)
     for result in valid:
-        out_path = run_dir / safe_filename(result.emp_code, result.name)
+        out_path = run_dir / safe_filename(result.emp_code, result.name, template.get("file_prefix", "Appraisal"))
         try:
             if out_path.exists():
                 raise ValueError(f"file name {out_path.name} is already used by another employee in this run")
             doc = DocxDocument.load(str(template_path))
-            substitute_all(doc, build_substitution_values(result, mapping, template, location, financial_year))
+            tokens = doc.extract_all_placeholders()
+            substitute_all(doc, build_substitution_values(result, mapping, template, location, financial_year, tokens))
             doc.save(str(out_path))
         except ValueError as e:
             result.ok, result.reason = False, str(e)

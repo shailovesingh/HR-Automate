@@ -36,6 +36,12 @@ template_key = st.radio(
     format_func=lambda key: templates[key]["label"],
     help="Every employee in the upload gets this letter type.",
 )
+has_salary = templates[template_key].get("has_salary", True)
+if not has_salary:
+    st.info(
+        "This letter needs only Emp_Code, Name, Letter_on_Date, Effective_From_Date and Designation. "
+        "Put the NEW role in Designation."
+    )
 if templates[template_key]["has_bonus"]:
     st.warning(
         "Bonus letters are made with [ENTER AMOUNT] where the bonus goes. After generating, open each letter "
@@ -44,7 +50,9 @@ if templates[template_key]["has_bonus"]:
 
 col_location, col_year = st.columns(2)
 location = col_location.text_input("Location", run_cfg["location"]["default"]).strip()
-financial_year = col_year.text_input("Financial year", run_cfg["financial_year"]["default"]).strip()
+financial_year = run_cfg["financial_year"]["default"]
+if has_salary:
+    financial_year = col_year.text_input("Financial year", financial_year).strip()
 
 upload = st.file_uploader("2. Employee sheet (CSV or Excel)", type=["csv", "xlsx"])
 if upload is None:
@@ -59,7 +67,7 @@ except ValueError as e:
 if sheet:
     st.caption(f"Read the first sheet of the workbook: {sheet}")
 
-missing = missing_columns(columns)
+missing = missing_columns(columns, has_salary)
 if missing:
     st.error("This file is missing required columns: " + ", ".join(missing))
     st.stop()
@@ -67,7 +75,7 @@ if not rows:
     st.error("This file has column headings but no employee rows.")
     st.stop()
 
-valid, rejected = validate_rows(rows, mapping)
+valid, rejected = validate_rows(rows, mapping, has_salary)
 warned = [r for r in valid if r.warnings]
 
 st.subheader("3. Check before generating")
@@ -113,7 +121,7 @@ if st.button(
 
 result = st.session_state.get("result")
 if result:
-    st.success(f"{len(result['generated'])} appraisal letter(s) saved in this folder:")
+    st.success(f"{len(result['generated'])} letter(s) saved in this folder:")
     st.code(str(result["dir"]), language=None)
     for failed in result["failed"]:
         st.error(f"{failed.emp_code} ({failed.name}) could not be generated: {failed.reason}")

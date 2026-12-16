@@ -22,12 +22,13 @@ def main() -> None:
     parser.add_argument("--output-root", default=str(DEFAULT_OUTPUT_ROOT))
     args = parser.parse_args()
 
+    has_salary = mapping["templates"][args.template].get("has_salary", True)
     rows, columns, _ = read_employee_file(args.csv)
-    missing = missing_columns(columns)
+    missing = missing_columns(columns, has_salary)
     if missing:
         raise SystemExit(f"Missing required columns: {missing}")
 
-    valid, rejected = validate_rows(rows, mapping)
+    valid, rejected = validate_rows(rows, mapping, has_salary)
     run_dir, generated, rejected = generate_run(
         valid, rejected, args.template, args.location, args.financial_year, mapping, Path(args.output_root)
     )

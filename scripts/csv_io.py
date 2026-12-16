@@ -24,6 +24,8 @@ REQUIRED_COLUMNS = [
     "EPF_Yearly", "EPF_Monthly",
 ]
 OPTIONAL_COLUMNS = ["Bonus"]
+# All that a letter without salary figures (has_salary: false) needs.
+LETTER_ONLY_COLUMNS = ["Emp Code", "Name", "Letter_on_Date", "Effective_From_Date", "Designation"]
 
 
 def _key(header) -> str:
@@ -101,5 +103,5 @@ def read_employee_file(source: str | Path | bytes, filename: str | None = None) 
     return rows, columns, sheet
 
 
-def missing_columns(columns: list[str]) -> list[str]:
-    return [c for c in REQUIRED_COLUMNS if c not in columns]
+def missing_columns(columns: list[str], has_salary: bool = True) -> list[str]:
+    return [c for c in (REQUIRED_COLUMNS if has_salary else LETTER_ONLY_COLUMNS) if c not in columns]

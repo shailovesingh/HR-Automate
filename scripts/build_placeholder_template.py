@@ -1,4 +1,6 @@
-"""Build reference/templates/<key>.docx from HR's five letters in FGHJKL/.
+"""Build reference/templates/<key>.docx from HR's letters in FGHJKL/.
+
+Run with no arguments to build all, or name the letter types to build.
 
 Every employee-specific value is replaced with a {{TOKEN}}. If an expected value
 isn't found, or any source employee's detail survives, this fails loudly rather
@@ -25,6 +27,7 @@ LOCATION = "Noida, India"
 #   top: name (P4, P9), code (P5), date (P2), fy (P13), rating (P13), ctc (P15),
 #        effective (P15), designation (P17)
 #   cells: table row label -> (Yearly, Monthly or None)
+# A letter with a different layout gives its own `paragraphs` list and has no cells.
 SOURCES = {
     "non_bonus": {
         "name": "XY", "code": "XYZ", "date": "27-Apr-26", "fy": "2025-2026", "rating": "Meets Expectations",
@@ -75,6 +78,17 @@ SOURCES = {
             "Service commitment Bonus": ("INR350,000", "INR29,167"), "Gross Salary": ("INR1,350,000", "INR112,500"),
         },
     },
+    "progression": {
+        "name": "XYZ", "code": "OT- 000",
+        "paragraphs": [
+            (3, "May 14, 2026", "{{LETTER_DATE}}"),
+            (5, "XYZ", "{{EMPLOYEE_NAME}}"),
+            (6, "OT- 000", "{{EMP_CODE}}"),
+            (7, LOCATION, "{{LOCATION}}"),
+            (11, "Regional Sales Manager - West", "{{DESIGNATION}}"),
+            (11, "01 Oct \u201826", "{{EFFECTIVE_DATE}}"),
+        ],
+    },
 }
 
 CELL_TOKENS = {
@@ -91,6 +105,8 @@ FOOTNOTE_TOKEN = "{{SCB_FOOTNOTE_AMOUNT}}"
 def replacements(key: str) -> dict:
     """Everything that turns the source letter into a template, as plain data."""
     v = SOURCES[key]
+    if "paragraphs" in v:
+        return {"paragraphs": v["paragraphs"], "cells": [], "footnote": []}
     paragraphs = [
         (2, v["date"], "{{LETTER_DATE}}"),
         (4, v["name"], "{{EMPLOYEE_NAME}}"),
@@ -155,7 +171,7 @@ def build(key: str, source: Path, output: Path) -> None:
         runsafe_replace_required(footnote, old, token, f"{key} footnote")
 
     rows = {}
-    for tr in doc.tables()[0].findall(qn("tr")):
+    for tr in (doc.tables()[0].findall(qn("tr")) if plan["cells"] else []):
         cells = tr.findall(qn("tc"))
         rows[row_label(cells[0])] = cells
     for label, col, old, token in plan["cells"]:
@@ -193,7 +209,9 @@ def self_check(key: str, output: Path) -> None:
 
 
 def main() -> None:
-    for key, spec in load_field_mapping()["templates"].items():
+    templates = load_field_mapping()["templates"]
+    for key in sys.argv[1:] or templates:
+        spec = templates[key]
         output = REPO_ROOT / spec["file"]
         build(key, REPO_ROOT / spec["source"], output)
         print(f"Built and self-checked {output}")

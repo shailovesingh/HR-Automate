@@ -23,7 +23,7 @@ import formatting  # noqa: E402
 REPO_ROOT = Path(__file__).parent.parent
 FIELD_MAPPING_PATH = REPO_ROOT / "config" / "field_mapping.yaml"
 
-REQUIRED_TEXT_COLUMNS = ["Emp Code", "Name", "Designation", "Rating_Grade"]
+REQUIRED_TEXT_COLUMNS = ["Emp Code", "Name", "Designation"]
 MONEY_COLUMNS = [
     "Basic_Salary_Yearly", "Basic_Salary_Monthly",
     "HRA_Yearly", "HRA_Monthly",
@@ -60,16 +60,26 @@ def _reconcile(label: str, actual: int, expected: int, warnings: list) -> Option
     return None
 
 
-def validate_row(row: dict, mapping: dict) -> RowResult:
+def validate_row(row: dict, mapping: dict, has_salary: bool = True) -> RowResult:
     emp_code = (row.get("Emp Code") or "").strip()
     name = (row.get("Name") or "").strip()
 
     def reject(reason: str) -> RowResult:
         return RowResult(emp_code, name, False, reason, row=row)
 
-    for col in REQUIRED_TEXT_COLUMNS:
+    for col in REQUIRED_TEXT_COLUMNS + (["Rating_Grade"] if has_salary else []):
         if not (row.get(col) or "").strip():
             return reject(f"missing required field: {col!r}")
+
+    try:
+        derived = {
+            "effective_date": formatting.parse_effective_date(row.get("Effective_From_Date")),
+            "letter_date": formatting.parse_letter_date(row.get("Letter_on_Date")),
+        }
+    except ValueError as e:
+        return reject(str(e))
+    if not has_salary:
+        return RowResult(emp_code, name, True, None, [], row, derived)
 
     money: dict[str, int] = {}
     for col in MONEY_COLUMNS:
@@ -79,12 +89,7 @@ def validate_row(row: dict, mapping: dict) -> RowResult:
             return reject(f"bad value in {col!r}: {e}")
 
     try:
-        derived = {
-            "money": money,
-            "rating_text": formatting.clean_rating(row.get("Rating_Grade")),
-            "effective_date": formatting.parse_effective_date(row.get("Effective_From_Date")),
-            "letter_date": formatting.parse_letter_date(row.get("Letter_on_Date")),
-        }
+        derived.update(money=money, rating_text=formatting.clean_rating(row.get("Rating_Grade")))
     except ValueError as e:
         return reject(str(e))
 
@@ -110,8 +115,8 @@ def validate_row(row: dict, mapping: dict) -> RowResult:
     return RowResult(emp_code, name, True, None, warnings, row, derived)
 
 
-def validate_rows(rows: list[dict], mapping: dict) -> tuple[list[RowResult], list[RowResult]]:
-    results = [validate_row(row, mapping) for row in rows]
+def validate_rows(rows: list[dict], mapping: dict, has_salary: bool = True) -> tuple[list[RowResult], list[RowResult]]:
+    results = [validate_row(row, mapping, has_salary) for row in rows]
 
     code_counts: dict[str, int] = {}
     for r in results:
@@ -141,14 +146,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--csv", required=True, help="CSV or .xlsx file")
     parser.add_argument("--report", default=str(REPO_ROOT / "output" / "validation_report.csv"))
+    mapping = load_field_mapping()
+    parser.add_argument("--template", choices=list(mapping["templates"]), help="letter type (changes what is required)")
     args = parser.parse_args()
 
-    mapping = load_field_mapping()
+    has_salary = mapping["templates"].get(args.template, {}).get("has_salary", True)
     rows, columns, _ = read_employee_file(args.csv)
-    missing = missing_columns(columns)
+    missing = missing_columns(columns, has_salary)
     if missing:
         raise SystemExit(f"Missing required columns: {missing}")
-    valid, rejected = validate_rows(rows, mapping)
+    valid, rejected = validate_rows(rows, mapping, has_salary)
     write_validation_report(valid, rejected, Path(args.report))
     print(f"Validated {len(rows)} rows: {len(valid)} valid, {len(rejected)} rejected. Report: {args.report}")
 

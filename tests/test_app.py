@@ -51,9 +51,9 @@ class TestApp(unittest.TestCase):
         self.addCleanup(shutil.rmtree, run_dir, ignore_errors=True)
         return run_dir
 
-    def test_five_letter_types_offered(self):
+    def test_six_letter_types_offered(self):
         at = AppTest.from_file(str(REPO_ROOT / "app.py"), default_timeout=60).run()
-        self.assertEqual(at.radio[0].options, ["Non Bonus", "Performance Bonus", "Company Performance Bonus", "Fixed Bonus", "Retention"])
+        self.assertEqual(at.radio[0].options, ["Non Bonus", "Performance Bonus", "Company Performance Bonus", "Fixed Bonus", "Retention", "Progression Letter"])
 
     def test_bonus_letter_shows_the_manual_step_and_non_bonus_does_not(self):
         at = AppTest.from_file(str(REPO_ROOT / "app.py"), default_timeout=60).run()
@@ -81,6 +81,15 @@ class TestApp(unittest.TestCase):
         at.run()
         self.assertEqual(at.session_state["result"]["dir"], run_dir)
         self.assertEqual(at.button[0].disabled, True)
+
+    def test_progression_letter_needs_no_salary_columns_or_financial_year(self):
+        data = (b"Emp_Code,Name,Letter_on_Date,Effective_From_Date,Designation\n"
+                b"OT-1,Asha,14 May 2026,01 October 2026,Regional Sales Manager\n")
+        at = self.start("progression", ("p.csv", data, "text/csv"))
+        self.assertEqual([t.label for t in at.text_input], ["Location"])
+        self.assertEqual([m.value for m in at.metric], ["1", "0", "0"])
+        run_dir = self.generate(at)
+        self.assertTrue((run_dir / "Progression_OT-1_Asha.docx").exists())
 
     def test_missing_column_is_named(self):
         at = self.start("fixed", ("x.csv", b"Emp Code,Name\nOT-1,A\n", "text/csv"))

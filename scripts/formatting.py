@@ -28,6 +28,11 @@ def parse_effective_date(raw) -> str:
         raise ValueError(f"Effective_From_Date {cleaned!r} is not a real date like '01 April 2026'") from None
 
 
+def format_effective_date(value: str, style: str) -> str:
+    """`value` is parse_effective_date's '01 April 2026'."""
+    return datetime.strptime(value, "%d %B %Y").strftime(style)
+
+
 def parse_letter_date(raw) -> date:
     """Accepts '27-Apr-26' or '12 March 2026'. Each letter prints it in its own style."""
     cleaned = clean_date_string(raw)

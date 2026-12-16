@@ -21,6 +21,7 @@ guess about what a field means, stop and ask the user instead.
   Company Performance Bonus (paid at Year End), Fixed Bonus, Retention. They may
   hold real salaries and are git-ignored. `config/field_mapping.yaml` lists which
   file is which. (`Appraisal letter/` is HR's older set, no longer used.)
+  `FGHJKL/Progression Letter.docx` is a sixth type: a promotion letter, not an appraisal.
 - `reference/templates/<key>.docx` — placeholder templates built from those
   letters by `scripts/build_placeholder_template.py`.
 - `Appraisal Automate (1).xlsx` — HR's blank sheet (one dummy row, sheet
@@ -60,7 +61,10 @@ output to PDF — DOCX only, openable directly in Microsoft Word.
    rounding from the sheet's formulas: use the sheet's figure and warn. Anything
    larger rejects the row. Never rebalance.
 6. **Each letter prints dates and CTC in its own style** (`letter_date_format`,
-   `ctc_format` per template in the config). Don't unify them.
+   `effective_date_format`, `ctc_format` per template in the config). Don't unify them.
+7. **Progression Letter** (`has_salary: false`): only `Emp_Code`, `Name`, `Letter_on_Date`,
+   `Effective_From_Date`, `Designation` are read. `Designation` is the NEW role. Salary
+   columns are ignored, so points 4 and 5 apply to the appraisal letters only.
 
 ## Architecture
 
@@ -104,6 +108,7 @@ Tests: `.venv/bin/python -m unittest discover -s tests`.
 - One letter type per upload. The sheet has no letter-type column.
 - No bonus calculation anywhere: HR fills bonus amounts by hand and edits nothing else
   (CTC, Gross Salary etc. come from the sheet). Bonus cells show `[ENTER AMOUNT]`.
+- The Progression Letter uses the same column names as the appraisal sheet.
 - The old Bi-annually letter is gone; Retention (with the Service Commitment
   Bonus footnote) is one of the five.
 - Location and financial year are entered per run, not fixed.

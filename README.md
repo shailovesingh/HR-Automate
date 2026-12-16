@@ -1,7 +1,8 @@
 # Appraisal Letters
 
-A small app for HR. Pick a letter type, upload the employee sheet (Excel or CSV),
-and get one personalized Word letter per employee, ready to open in Microsoft Word.
+A small app for HR. Pick a letter type (an appraisal letter or a progression letter), upload the
+employee sheet (Excel or CSV), and get one personalized Word letter per employee, ready to open in
+Microsoft Word.
 
 Everything runs on your own computer. Nothing is sent anywhere, and no AI is involved:
 every value in a letter comes from the sheet or from a rule written down in
@@ -30,6 +31,7 @@ First time on a new computer? See [Setting up](#setting-up).
    - **Company Performance Bonus** (bonus paid at year end)
    - **Fixed Bonus**
    - **Retention** (includes the Service Commitment Bonus note)
+   - **Progression Letter** (promotion; see [below](#progression-letter))
 2. **Check the location and financial year** (they start as `Noida, India` and `2025-2026`).
 3. **Upload the sheet** (`.xlsx` or `.csv`).
 4. **Read the check screen.** It shows who is ready, who is ready with a warning, and who is
@@ -39,6 +41,21 @@ First time on a new computer? See [Setting up](#setting-up).
 
 Letters are saved in `output/<date-time>_<letter type>/`, next to a `validation_report.csv`
 that lists every employee and any warning or rejection reason.
+
+### Progression Letter
+
+This announces a promotion and has no salary figures. It needs only these columns:
+
+| Column | Notes |
+|---|---|
+| `Emp_Code`, `Name` | Required text |
+| `Designation` | The **new** role, for example `Regional Sales Manager - West` |
+| `Letter_on_Date` | Printed like `May 14, 2026` |
+| `Effective_From_Date` | Printed like `01 Oct ‘26` |
+
+You can upload the full appraisal sheet too: the other columns are ignored. There is no financial
+year and nothing to fill in by hand. **Check that `Designation` holds the new role**, not the old
+one; the app can't tell them apart. Files are named `Progression_<code>_<name>.docx`.
 
 ### Bonus letters need one manual step
 
@@ -52,7 +69,7 @@ Non Bonus letters need nothing.
 
 ### What the sheet must contain
 
-The data goes on the sheet named `Appraisal Base sheet` (if a workbook has several sheets, the
+This section is for the five appraisal letters. The data goes on the sheet named `Appraisal Base sheet` (if a workbook has several sheets, the
 app uses the first one that has the `Emp_Code` and `Name` columns, and tells you which).
 Column names are matched ignoring capitals and `_` versus a space.
 
@@ -98,8 +115,8 @@ uv pip install --python .venv/bin/python -r requirements.txt
 | Path | What it is |
 |---|---|
 | `app.py` | The Streamlit app |
-| `FGHJKL/` | HR's five source letters (git-ignored: may hold real salaries) |
-| `reference/templates/` | The five letters with `{{TOKENS}}` instead of one person's values |
+| `FGHJKL/` | HR's six source letters (git-ignored: may hold real salaries) |
+| `reference/templates/` | The six letters with `{{TOKENS}}` instead of one person's values |
 | `config/field_mapping.yaml` | Every token's source and format, letter types |
 | `scripts/` | `csv_io.py` reads the upload, `validate.py` checks rows, `generate_letters.py` fills templates, `docx_runsafe.py` edits Word files safely, `build_placeholder_template.py` rebuilds the templates, `run_all.py` is the command-line version |
 | `analysis/template_structure.md` | Where every value sits in each letter (generated) |
@@ -108,11 +125,12 @@ uv pip install --python .venv/bin/python -r requirements.txt
 
 ### When HR sends new letters
 
-1. Put them in `FGHJKL/` and update `source`, `has_bonus`, `letter_date_format`, `ctc_format` in
-   `config/field_mapping.yaml`.
+1. Put them in `FGHJKL/` and update `source`, `has_bonus`, `has_salary`, `letter_date_format`,
+   `effective_date_format`, `ctc_format` in `config/field_mapping.yaml`.
 2. Update `SOURCES` in `scripts/build_placeholder_template.py` with the exact text each letter
    contains (name, code, date, amounts, ...).
-3. Run `.venv/bin/python scripts/build_placeholder_template.py`. It fails loudly if a value isn't
+3. Run `.venv/bin/python scripts/build_placeholder_template.py` (or add letter keys to rebuild
+   only those). It fails loudly if a value isn't
    found or one person's detail is left behind.
 4. Run `.venv/bin/python scripts/inspect_template.py`, then the tests.
 5. Open each rebuilt letter in Word and compare it with HR's original.

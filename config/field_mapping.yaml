@@ -7,6 +7,9 @@
 #   letter_date_format  strftime style the letter prints its date in
 #   ctc_format          plain = 2100000, grouped = 2,300,000 (as each letter prints it)
 #   has_bonus           bonus letters carry [ENTER AMOUNT] markers for HR to fill by hand
+#   has_salary          false = no salary columns are required or checked (default true)
+#   effective_date_format  strftime style for the effective date (default "%d %B %Y")
+#   file_prefix         first word of the generated file name (default "Appraisal")
 templates:
   non_bonus:
     label: "Non Bonus"
@@ -43,6 +46,16 @@ templates:
     has_bonus: true
     letter_date_format: "%d %B %Y"
     ctc_format: grouped
+  # A promotion letter, not an appraisal. 'Designation' in the sheet is the NEW role.
+  progression:
+    label: "Progression Letter"
+    source: "FGHJKL/Progression Letter.docx"
+    file: reference/templates/progression.docx
+    has_bonus: false
+    has_salary: false
+    letter_date_format: "%B %d, %Y"
+    effective_date_format: "%d %b ‘%y"
+    file_prefix: Progression
 
 # Same for every employee in one run, but changes year to year. Entered in the
 # app or passed as CLI flags; these are only the starting values.
